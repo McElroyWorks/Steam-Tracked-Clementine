@@ -1,0 +1,9 @@
+# Generated per-user configuration; created by Setup.bat
+config.bat
+
+# Windows shortcut files
+*.lnk
+
+# Windows metadata
+Thumbs.db
+Desktop.ini
