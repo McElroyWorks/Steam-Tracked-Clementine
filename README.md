@@ -1,133 +1,108 @@
-# Steam-Tracked Clementine Launcher
+# Steam-Tracked-Clementine
 
-A lightweight Windows batch-file helper for launching **Phantasy Star Universe: Clementine** through its normal launcher while keeping Steam's play session active until the actual game process exits.
+A small Windows helper that launches Phantasy Star Universe: Clementine through Steam while keeping Steam's play session active for the actual game process.
 
-This project addresses a few practical problems that can occur when trying to add Clementine to Steam using generic launch scripts.
+## What it does
 
-## What problem does this solve?
+Clementine uses two executables during a normal launch:
 
-Clementine has two separate executables involved in a normal launch:
+- `online.exe` starts the game.
+- `PSUC.exe` is the game process that remains running.
 
-- `online.exe` — the Clementine launcher used to start the game.
-- `PSUC.exe` — the actual game process that runs after launch.
+`SteamTrackedLauncher.bat` starts Clementine using the locally generated configuration and waits for `PSUC.exe` to close. This keeps the launcher process alive for the duration of the game so Steam can track the session.
 
-Steam's non-Steam shortcut needs a process to remain active if it is to continue showing the game as running. If Steam starts only the launcher and that launcher exits after handing off to the game, Steam may stop tracking the session too early. This helper keeps a command window alive, waits for `PSUC.exe` to appear, and then monitors it until it closes.
+`Setup.bat` is the only file the user needs to run. It creates or validates the local game configuration and then calls `AddToSteam.ps1` to register the tracking launcher as a non-Steam game.
 
-There is also a working-directory issue. Steam shortcuts can start with `C:\Windows\System32` as their working directory. If Clementine is launched without explicitly changing to its own installation folder, files or other runtime data can be written relative to the wrong directory. The launcher script therefore changes to the configured Clementine folder before starting `online.exe`.
+## Files
 
-These details matter because generic scripts found online may:
-- launch the game executable directly instead of using Clementine's launcher;
-- assume the current working directory is already the game folder;
-- monitor the launcher process rather than the actual game process; or
-- exit before the game closes, causing Steam's play tracking to end prematurely.
-
-This project is designed around the tested Clementine launch arrangement rather than assuming every game behaves the same way.
-
-## How it works
-
-1. `Setup.bat` asks for the folder containing `online.exe`.
-2. It verifies that `online.exe` exists and generates a local `config.bat`.
-3. It creates or updates a desktop shortcut.
-4. The user adds `cmd.exe` to Steam as a Non-Steam Game and supplies the provided launch options.
-5. `SteamTrackedLauncher.bat` loads the configuration, changes to the Clementine installation directory, and starts `online.exe`.
-6. The script waits for `PSUC.exe`, then keeps running until that process closes.
-7. When the game exits, the batch script exits and Steam's tracking session ends.
+- `Setup.bat` — setup entry point. Prompts for the Clementine installation when needed, creates or validates `config.bat`, and starts Steam registration.
+- `AddToSteam.ps1` — detects Steam and adds or updates the Clementine non-Steam shortcut in the selected Steam profile.
+- `SteamTrackedLauncher.bat` — launches Clementine from its installation folder and monitors `PSUC.exe`.
+- `config.bat` — generated locally by `Setup.bat`; contains the local Clementine installation path. Do not distribute a machine-specific copy.
+- `.gitignore` — excludes local configuration and temporary/backup files from new Git additions.
 
 ## Requirements
 
-- Windows
-- Phantasy Star Universe: Clementine installed
-- The Clementine installation folder must contain `online.exe`
-- Steam, if Steam play-session tracking is desired
+- Windows 10 or Windows 11.
+- Phantasy Star Universe: Clementine installed.
+- The selected Clementine installation folder must contain `online.exe`.
+- Steam installed, if Steam play-session tracking is wanted.
+- Windows PowerShell 5.1, included with Windows 10 and Windows 11.
 
-No additional runtime, Python installation, or third-party utility is required. The setup uses Windows PowerShell and the built-in Windows Script Host shortcut object.
+No PowerShell 7, Python, or additional third-party runtime is required.
 
-## Installation
+## Installation and use
 
 1. Download or clone this repository.
-2. Extract the files to a folder that will stay in place, for example:
-   `C:\SteamTrackedClementine`
-3. Run `Setup.bat`.
-4. Enter the full path to the Clementine folder when prompted, for example:
-   `E:\Games\Other\PSUClementine`
-5. Setup creates `config.bat` and a desktop shortcut.
+2. Extract the project files into a folder that will remain in place.
+3. Close Steam completely, including its notification-area process.
+4. Run `Setup.bat`.
+5. If prompted, select the folder that directly contains `online.exe`. If a saved configuration is found and is correct, choose to keep it.
+6. Wait for setup to report that Steam registration completed and was verified.
+7. Start Phantasy Star Universe: Clementine from its entry in your Steam Library.
 
-You can run `Setup.bat` again later. It validates the saved configuration and lets you keep it or enter a different installation folder. If Clementine is moved, rerun setup and provide its new folder.
+The setup creates `config.bat` locally. That file contains the selected installation path and should not be shared as a machine-specific configuration.
 
-## Add it to Steam
+## Steam registration
 
-Steam needs to launch `cmd.exe`, not the Clementine executable directly. The command window runs the tracking script and stays open for the lifetime of the game.
+The setup script registers the tracking launcher automatically. You do not need to add `cmd.exe` manually, configure Steam launch options yourself, or create a desktop shortcut.
 
-1. Open Steam.
-2. Choose **Games → Add a Non-Steam Game to My Library**.
-3. Select **Browse** and navigate to:
-   `C:\Windows\System32\cmd.exe`
-4. Add it to the library.
-5. Rename the new Steam entry to **Phantasy Star Universe Clementine**.
-6. Right-click the entry and choose **Properties**.
-7. Set the following fields:
+The registered Steam shortcut uses:
 
-**Target**
-```text
-C:\Windows\System32\cmd.exe
-```
+- **Target:** `%WINDIR%\System32\cmd.exe`
+- **Start In:** `%WINDIR%\System32`
+- **Launch Options:** `/c call "<project folder>\SteamTrackedLauncher.bat"`
 
-**Start In**
-```text
-C:\Windows\System32
-```
+The project folder is resolved by the script, so the repository does not need to be installed at a particular drive or path.
 
-**Launch Options**
+`AddToSteam.ps1` edits the selected profile's `shortcuts.vdf`. Steam must be fully closed first. The script makes a timestamped backup of an existing shortcuts file before writing, preserves existing entries, and reads the saved file back to verify the Clementine shortcut.
 
-Replace the example path below if you extracted the project somewhere else:
-
-```text
-/c call "C:\SteamTrackedClementine\SteamTrackedLauncher.bat"
-```
-
-8. Close Properties and launch the game from Steam.
-
-The desktop shortcut created by setup uses the same tracking script. It is useful for testing without Steam.
+If more than one Steam profile is a possible target, the script stops rather than guessing which profile to modify.
 
 ## Configuration
 
-`config.bat` is generated locally by `Setup.bat`. It contains the Clementine installation path and process name:
+`config.bat` is generated by `Setup.bat` and stores the local Clementine paths used by the launcher. It is specific to the computer on which setup was run.
 
-- `GameExecutable` — path to `online.exe`
-- `GameProcess` — `PSUC.exe`
-- `GameWorkingDirectory` — Clementine's installation folder
-
-Do not commit your generated `config.bat` to a public repository. It is excluded by `.gitignore`. `config.example.bat` is included as a template.
+Do not publish a generated `config.bat` containing a personal installation path. The repository's `.gitignore` excludes `config.bat` from new, untracked additions. If Git already tracks `config.bat`, `.gitignore` alone does not stop Git from tracking later changes; remove it from tracking separately only if that is an intentional repository change.
 
 ## Troubleshooting
 
-### The setup script asks for the installation folder again
+### Setup says Steam is running
 
-Make sure the folder you enter is the one that directly contains `online.exe`, not a parent folder or a shortcut.
+Exit Steam completely, including the system-tray process, then run `Setup.bat` again.
+
+### Setup cannot find Steam
+
+Confirm Steam is installed normally and that its installation path is present in the Windows registry.
+
+### Setup cannot determine the Steam profile
+
+The script deliberately stops if multiple Steam profiles contain `shortcuts.vdf`, or if multiple profiles exist and none has an existing shortcuts file. This prevents it from modifying an account it cannot confidently identify.
 
 ### Clementine starts, but Steam does not show it as running
 
-Confirm that the Steam shortcut's Target is `C:\Windows\System32\cmd.exe`, and that Launch Options point to the correct `SteamTrackedLauncher.bat` path. Also confirm that the script is able to detect `PSUC.exe` in Task Manager.
+Launch Clementine from the Steam Library entry created by setup. Starting the game directly through `online.exe` or a separate desktop shortcut does not create a Steam play session.
 
-### Steam stops tracking before the game closes
+### Setup cannot find `online.exe`
 
-The script monitors `PSUC.exe`, not `online.exe`. If the actual game process name changes in a future Clementine release, update `GameProcess` in the generated configuration.
+Choose the Clementine installation folder that directly contains `online.exe`, not a parent folder or a shortcut.
 
-### Files or runtime data appear in the wrong folder
+### Steam registration fails because `shortcuts.vdf` has unexpected data
 
-Confirm that `GameWorkingDirectory` in `config.bat` points to the folder containing `online.exe`. The launcher explicitly changes to this folder before starting Clementine.
+The script refuses to rewrite a shortcuts file with an unrecognized structure or trailing data. This is a safety check intended to protect existing Steam shortcuts. Keep the backup and error message, and investigate the file before trying to modify it manually.
 
-### The tracking window keeps waiting
+## Safety and limitations
 
-The script waits until a process named `PSUC.exe` appears. If the game fails to start, the window will continue waiting. Check that `online.exe` can launch Clementine normally outside Steam before troubleshooting Steam integration.
+- Steam must be fully closed before `shortcuts.vdf` is modified.
+- An existing `shortcuts.vdf` is backed up before the script writes changes.
+- The script stops rather than guessing when the Steam profile is ambiguous.
+- The script validates the saved Clementine shortcut after writing.
+- The launcher monitors the process name `PSUC.exe`; it does not distinguish between multiple instances of that process.
+- If `PSUC.exe` never starts, the launcher continues waiting. If the game failed to launch, close the waiting command window.
+- Test the integration on the target Steam installation before distributing a release. Steam installations and profile layouts can vary.
 
-## Current limitations
-
-- This is a Clementine-specific helper, not a universal launcher for every Steam game.
-- The monitor checks for the process name `PSUC.exe`. It does not distinguish between multiple running instances of that same process.
-- If the game process never starts, the script continues waiting; close the command window manually if launch has failed.
-- The scripts do not modify Clementine files or game settings.
+The scripts do not modify Clementine's game files or game settings.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE) if a license file is included in the repository.

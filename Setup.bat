@@ -22,7 +22,7 @@ ECHO.
 CHOICE /C YN /N /M "Keep this configuration? [Y/N] "
 
 IF ERRORLEVEL 2 GOTO ASK_FOLDER
-GOTO CREATE_SHORTCUT
+GOTO ADD_TO_STEAM
 
 :INVALID_CONFIG
 ECHO Existing configuration is missing or invalid.
@@ -44,7 +44,6 @@ IF NOT EXIST "%GameFolder%\online.exe" (
     ECHO.
     ECHO ERROR: online.exe was not found.
     ECHO Please check the installation folder.
-    ECHO.
     GOTO ASK_FOLDER
 )
 
@@ -68,9 +67,8 @@ CALL "%~dp0config.bat"
 ECHO.
 ECHO Configuration created successfully.
 
-:CREATE_SHORTCUT
+:ADD_TO_STEAM
 SET "LauncherPath=%~dp0SteamTrackedLauncher.bat"
-SET "ShortcutPath=%USERPROFILE%\Desktop\Phantasy Star Universe Clementine.lnk"
 
 IF NOT EXIST "%LauncherPath%" (
     ECHO ERROR: SteamTrackedLauncher.bat was not found.
@@ -78,21 +76,28 @@ IF NOT EXIST "%LauncherPath%" (
     EXIT /B 1
 )
 
-POWERSHELL -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut($env:ShortcutPath); $s.TargetPath = $env:WINDIR + '\System32\cmd.exe'; $s.Arguments = '/c call "' + $env:LauncherPath + '"'; $s.WorkingDirectory = $env:WINDIR + '\System32'; $s.Description = 'Launch Phantasy Star Universe Clementine'; $s.Save()"
+ECHO.
+ECHO Adding Phantasy Star Universe Clementine to Steam...
 
-IF NOT EXIST "%ShortcutPath%" (
-    ECHO WARNING: Desktop shortcut creation failed.
+IF NOT EXIST "%~dp0AddToSteam.ps1" (
+    ECHO ERROR: AddToSteam.ps1 was not found.
+    ECHO Steam registration was NOT completed.
+    SET "SteamSetupResult=missing"
 ) ELSE (
-    ECHO Desktop shortcut created or updated.
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0AddToSteam.ps1"
+    IF ERRORLEVEL 1 (
+        ECHO ERROR: Steam registration failed. See the message above.
+        SET "SteamSetupResult=failed"
+    ) ELSE (
+        ECHO Steam registration completed and verified successfully.
+        SET "SteamSetupResult=success"
+    )
 )
 
 ECHO.
 ECHO ==========================================
 ECHO SETUP COMPLETE
 ECHO ==========================================
-ECHO.
-ECHO Desktop shortcut:
-ECHO %ShortcutPath%
 ECHO.
 ECHO Steam Target:
 ECHO %WINDIR%\System32\cmd.exe
@@ -103,7 +108,6 @@ ECHO.
 ECHO Steam Launch Options:
 ECHO /c call "%LauncherPath%"
 ECHO.
-ECHO Add cmd.exe as a Non-Steam Game, then enter the settings above.
-ECHO.
 PAUSE
+IF /I NOT "%SteamSetupResult%"=="success" EXIT /B 1
 EXIT /B 0
